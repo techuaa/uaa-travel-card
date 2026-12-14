@@ -1,6 +1,16 @@
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   devtools: { enabled: false },
   css: ['~/assets.css'],
+  nitro: {
+    serverAssets: [
+      {
+        baseName: 'data',
+        dir: fileURLToPath(new URL('./data', import.meta.url))
+      }
+    ]
+  },
   runtimeConfig: {
     adminPassword: '',
     baseUrl: process.env.CONFIG_BASE_URL || '',

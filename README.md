@@ -1,9 +1,9 @@
 # UAA Travel Card
-Nuxt 3 staff portal and public card viewer backed by a local JSON file (`data/cards.json`) — no database required.
+Nuxt 3 staff portal and public card viewer backed by a Git-tracked JSON file (`data/cards.json`) — no database required.
 
-1. `npm install`; copy `.env.example` to `.env` and set `NUXT_ADMIN_PASSWORD`.
+1. `npm install`; copy `.env.example` to `.env` and set `NUXT_ADMIN_PASSWORD` (plus optional `CONFIG_BASE_URL`, `NUXT_PUBLIC_EMAIL`, `NUXT_PUBLIC_BOOKING_PHONE`).
 2. `npm run dev`; open `http://localhost:3000`. `/card/demo` previews the public card.
-3. Sign in at `/` with `NUXT_ADMIN_PASSWORD`, generate cards, download QR PNGs, and activate/disable cards. Cards are saved automatically to `data/cards.json`.
-4. For production, run `npm run build` and `node .output/server/index.mjs` on a host with a persistent disk (local/VPS/Docker). Serverless hosts with read-only or ephemeral filesystems (like Vercel) will not persist runtime edits to `data/cards.json`.
+3. Sign in locally at `/` with `NUXT_ADMIN_PASSWORD` to generate QR cards, import CSV details, print/download cards, and activate/disable/delete cards. Changes are saved automatically to `data/cards.json`.
+4. To publish updates to Vercel: commit `data/cards.json` and push to GitHub so Vercel redeploys with the bundled `data/cards.json`. Add your environment variables in Vercel Project Settings (`NUXT_ADMIN_PASSWORD`, `CONFIG_BASE_URL`, `NUXT_PUBLIC_EMAIL`, `NUXT_PUBLIC_BOOKING_PHONE`).
 
-Prototype limitations: shared staff password held in browser memory until refresh/sign-out, no staff accounts, audit log, rate limiting, or automated backup workflow. Back up `data/cards.json` regularly, use a long random password, and serve over HTTPS. Public active card data is visible to anyone with its URL; obtain consent.
+Note: Vercel deployments are read-only at runtime (`data/cards.json` is bundled at build time). Manage/import/edit cards locally using `npm run dev`, then commit and push `data/cards.json` to update the live Vercel site.

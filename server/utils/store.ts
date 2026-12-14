@@ -16,20 +16,37 @@ const DATA_FILE = resolve(process.cwd(), 'data/cards.json')
 // Serialize writes so concurrent requests never clobber each other.
 let writeQueue = Promise.resolve()
 
-/** Reads all cards from the local JSON store, returning an empty list if none exist yet. */
+/** Reads all cards from the local JSON file, falling back to Nitro's bundled asset in serverless deployments. */
 export async function readCards(): Promise<Card[]> {
   try {
     const raw = await readFile(DATA_FILE, 'utf8')
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
   } catch (err: any) {
-    if (err?.code === 'ENOENT') return []
-    throw err
+    if (err?.code !== 'ENOENT') throw err
   }
+
+  const bundled = await useStorage('assets:data').getItem('cards.json')
+  if (Array.isArray(bundled)) return bundled as Card[]
+  if (typeof bundled === 'string') {
+    const parsed = JSON.parse(bundled)
+    return Array.isArray(parsed) ? parsed : []
+  }
+  return []
 }
 
 /** Runs an atomic read-modify-write update against the local JSON store. */
 export function mutateCards<T>(fn: (cards: Card[]) => T | Promise<T>): Promise<T> {
+  if (process.env.VERCEL) {
+    return Promise.reject(
+      createError({
+        statusCode: 503,
+        statusMessage:
+          'This Vercel deployment is read-only. Edit cards locally with npm run dev, commit data/cards.json, and push to redeploy.'
+      })
+    )
+  }
+
   const task = writeQueue.then(async () => {
     const cards = await readCards()
     const result = await fn(cards)
@@ -43,7 +60,7 @@ export function mutateCards<T>(fn: (cards: Card[]) => T | Promise<T>): Promise<T
         throw createError({
           statusCode: 503,
           statusMessage:
-            'Storage is read-only in this hosting environment (e.g. Vercel). Use a persistent disk host or external storage.'
+            'This deployment is read-only. Edit cards locally with npm run dev, commit data/cards.json, and push to redeploy.'
         })
       }
       throw err
