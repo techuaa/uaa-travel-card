@@ -284,6 +284,7 @@ const busy = ref(false)
 const qr = ref('')
 const cardPng = ref('')
 const url = ref('')
+const staffBaseUrl = ref('')
 
 const csvInput = ref<HTMLInputElement | null>(null)
 const csvPreview = ref<CsvPreview | null>(null)
@@ -328,7 +329,7 @@ const fullPhone = computed(() => {
 const headers = () => ({ Authorization: 'Bearer ' + password.value })
 
 function cardUrl(id: string): string {
-  const base = (config.public.baseUrl || window.location.origin).replace(/\/$/, '')
+  const base = (staffBaseUrl.value || window.location.origin).replace(/\/$/, '')
   return `${base}/card/${id}`
 }
 
@@ -411,7 +412,12 @@ async function load() {
   error.value = ''
   busy.value = true
   try {
-    cards.value = await $fetch('/api/cards', { headers: headers() })
+    const [cardList, staffCfg] = await Promise.all([
+      $fetch<any[]>('/api/cards', { headers: headers() }),
+      $fetch<{ baseUrl?: string }>('/api/config', { headers: headers() })
+    ])
+    cards.value = cardList
+    staffBaseUrl.value = staffCfg?.baseUrl || ''
     logged.value = true
     sessionStorage.setItem(SESSION_KEY, password.value)
     if (selected.value) {
@@ -451,6 +457,7 @@ function logout() {
   selected.value = null
   qr.value = ''
   cardPng.value = ''
+  staffBaseUrl.value = ''
   error.value = ''
   notice.value = ''
   clearCsv()

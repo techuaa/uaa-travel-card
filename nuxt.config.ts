@@ -3,8 +3,8 @@ export default defineNuxtConfig({
   css: ['~/assets.css'],
   runtimeConfig: {
     adminPassword: '',
+    baseUrl: process.env.CONFIG_BASE_URL || '',
     public: {
-      baseUrl: '',
       email: '',
       bookingPhone: ''
     }
