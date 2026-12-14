@@ -146,6 +146,18 @@
 
           <template v-if="selected">
             <small class="no-print">{{ selected.id }}</small>
+            <label v-if="lanBaseUrl && staffBaseUrl" class="row no-print" style="margin: 8px 0 4px; font-size: 13px">
+              <input
+                style="width: auto; margin: 0"
+                type="checkbox"
+                v-model="useLanIp"
+                @change="selected && select(selected)"
+              >
+              Use local IP for phone scanning ({{ lanBaseUrl }})
+            </label>
+            <small v-else-if="lanBaseUrl" class="muted no-print" style="display: block; margin-top: 4px">
+              QR links use LAN IP: {{ lanBaseUrl }}
+            </small>
 
             <div class="card-preview-wrap">
               <TravelCard mode="qr" :qr-src="qr" />
@@ -285,6 +297,8 @@ const qr = ref('')
 const cardPng = ref('')
 const url = ref('')
 const staffBaseUrl = ref('')
+const lanBaseUrl = ref('')
+const useLanIp = ref(false)
 
 const csvInput = ref<HTMLInputElement | null>(null)
 const csvPreview = ref<CsvPreview | null>(null)
@@ -329,8 +343,12 @@ const fullPhone = computed(() => {
 const headers = () => ({ Authorization: 'Bearer ' + password.value })
 
 function cardUrl(id: string): string {
-  const base = (staffBaseUrl.value || window.location.origin).replace(/\/$/, '')
-  return `${base}/card/${id}`
+  const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  const base =
+    useLanIp.value && lanBaseUrl.value
+      ? lanBaseUrl.value
+      : staffBaseUrl.value || (isLocalHost && lanBaseUrl.value ? lanBaseUrl.value : window.location.origin)
+  return `${base.replace(/\/$/, '')}/card/${id}`
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -414,10 +432,11 @@ async function load() {
   try {
     const [cardList, staffCfg] = await Promise.all([
       $fetch<any[]>('/api/cards', { headers: headers() }),
-      $fetch<{ baseUrl?: string }>('/api/config', { headers: headers() })
+      $fetch<{ baseUrl?: string; lanUrl?: string }>('/api/config', { headers: headers() })
     ])
     cards.value = cardList
     staffBaseUrl.value = staffCfg?.baseUrl || ''
+    lanBaseUrl.value = staffCfg?.lanUrl || ''
     logged.value = true
     sessionStorage.setItem(SESSION_KEY, password.value)
     if (selected.value) {
@@ -458,6 +477,8 @@ function logout() {
   qr.value = ''
   cardPng.value = ''
   staffBaseUrl.value = ''
+  lanBaseUrl.value = ''
+  useLanIp.value = false
   error.value = ''
   notice.value = ''
   clearCsv()
