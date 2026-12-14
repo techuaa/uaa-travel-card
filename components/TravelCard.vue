@@ -5,6 +5,7 @@
     <div v-if="mode === 'qr'" class="travel-card-slot travel-card-slot-qr">
       <div v-if="qrSrc" class="travel-card-qr-frame">
         <img :src="qrSrc" class="travel-card-qr" alt="Card QR code">
+        <div v-if="shortId" class="travel-card-qr-id">ID: {{ shortId }}</div>
       </div>
     </div>
 
@@ -38,10 +39,13 @@
 const props = defineProps<{
   mode: 'qr' | 'details' | 'message'
   qrSrc?: string
+  cardId?: string
   name?: string
   phone?: string
   message?: string
 }>()
+
+const shortId = computed(() => (props.cardId ? props.cardId.slice(0, 8).toUpperCase() : ''))
 
 const config = useRuntimeConfig()
 const supportEmail = computed(() => String(config.public.email || '').trim())

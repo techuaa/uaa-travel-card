@@ -288,7 +288,7 @@ small,
 }
 
 .travel-card-slot-qr {
-  top: 13.5%;
+  top: 11.8%;
 }
 
 .travel-card-qr-frame {
@@ -302,6 +302,16 @@ small,
   width: 32cqw;
   height: 32cqw;
   display: block;
+}
+
+.travel-card-qr-id {
+  margin-top: 1.1cqw;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.05cqw;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #083d77;
 }
 
 .travel-card-slot-text {

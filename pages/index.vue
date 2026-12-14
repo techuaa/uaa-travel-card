@@ -172,7 +172,7 @@
             </small>
 
             <div class="card-preview-wrap">
-              <TravelCard mode="qr" :qr-src="qr" />
+              <TravelCard mode="qr" :qr-src="qr" :card-id="selected.id" />
             </div>
 
             <div class="row no-print" style="margin-bottom: 18px">
@@ -231,7 +231,7 @@
       </div>
 
       <div v-if="printingBatch" class="print-batch-only">
-        <TravelCard v-for="item in batchItems" :key="item.id" mode="qr" :qr-src="item.qr" />
+        <TravelCard v-for="item in batchItems" :key="item.id" mode="qr" :qr-src="item.qr" :card-id="item.id" />
       </div>
     </template>
   </main>
@@ -372,7 +372,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-async function composeCardPng(qrDataUrl: string): Promise<string> {
+async function composeCardPng(qrDataUrl: string, cardId: string): Promise<string> {
   const [bg, qrImg] = await Promise.all([loadImage('/card-bg.jpg'), loadImage(qrDataUrl)])
   const canvas = document.createElement('canvas')
   canvas.width = bg.naturalWidth || 864
@@ -384,9 +384,12 @@ async function composeCardPng(qrDataUrl: string): Promise<string> {
 
   const qrSize = Math.round(canvas.width * 0.32)
   const pad = Math.round(canvas.width * 0.022)
-  const box = qrSize + pad * 2
-  const x = Math.round((canvas.width - box) / 2)
-  const y = Math.round(canvas.height * 0.135)
+  const idFont = Math.round(canvas.width * 0.0205)
+  const idGap = cardId ? Math.round(canvas.width * 0.011) + idFont : 0
+  const boxW = qrSize + pad * 2
+  const boxH = qrSize + pad * 2 + idGap
+  const x = Math.round((canvas.width - boxW) / 2)
+  const y = Math.round(canvas.height * 0.118)
   const r = Math.round(canvas.width * 0.025)
 
   ctx.save()
@@ -395,15 +398,23 @@ async function composeCardPng(qrDataUrl: string): Promise<string> {
   ctx.fillStyle = '#ffffff'
   ctx.beginPath()
   ctx.moveTo(x + r, y)
-  ctx.arcTo(x + box, y, x + box, y + box, r)
-  ctx.arcTo(x + box, y + box, x, y + box, r)
-  ctx.arcTo(x, y + box, x, y, r)
-  ctx.arcTo(x, y, x + box, y, r)
+  ctx.arcTo(x + boxW, y, x + boxW, y + boxH, r)
+  ctx.arcTo(x + boxW, y + boxH, x, y + boxH, r)
+  ctx.arcTo(x, y + boxH, x, y, r)
+  ctx.arcTo(x, y, x + boxW, y, r)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
 
   ctx.drawImage(qrImg, x + pad, y + pad, qrSize, qrSize)
+
+  if (cardId) {
+    ctx.font = `700 ${idFont}px 'Plus Jakarta Sans', system-ui, sans-serif`
+    ctx.fillStyle = '#083d77'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(`ID: ${cardId.slice(0, 8).toUpperCase()}`, Math.round(x + boxW / 2), y + boxH - Math.round(pad * 0.85))
+  }
 
   const footerEmail = String(config.public.email || '').trim()
   const footerPhone = String(config.public.bookingPhone || '').trim()
@@ -532,7 +543,7 @@ async function select(c: any) {
   consent.value = c.status === 'active'
   url.value = cardUrl(c.id)
   qr.value = await QRCode.toDataURL(url.value, { width: 600, margin: 2, errorCorrectionLevel: 'M' })
-  cardPng.value = await composeCardPng(qr.value).catch(() => '')
+  cardPng.value = await composeCardPng(qr.value, c.id).catch(() => '')
 }
 
 function printSingle() {
