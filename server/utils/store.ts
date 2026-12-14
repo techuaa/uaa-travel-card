@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -32,10 +33,21 @@ export function mutateCards<T>(fn: (cards: Card[]) => T | Promise<T>): Promise<T
   const task = writeQueue.then(async () => {
     const cards = await readCards()
     const result = await fn(cards)
-    await mkdir(dirname(DATA_FILE), { recursive: true })
-    const tmpFile = `${DATA_FILE}.tmp`
-    await writeFile(tmpFile, JSON.stringify(cards, null, 2) + '\n', 'utf8')
-    await rename(tmpFile, DATA_FILE)
+    try {
+      await mkdir(dirname(DATA_FILE), { recursive: true })
+      const tmpFile = `${DATA_FILE}.tmp`
+      await writeFile(tmpFile, JSON.stringify(cards, null, 2) + '\n', 'utf8')
+      await rename(tmpFile, DATA_FILE)
+    } catch (err: any) {
+      if (err?.code === 'EROFS' || err?.code === 'EACCES' || err?.code === 'EPERM') {
+        throw createError({
+          statusCode: 503,
+          statusMessage:
+            'Storage is read-only in this hosting environment (e.g. Vercel). Use a persistent disk host or external storage.'
+        })
+      }
+      throw err
+    }
     return result
   })
   writeQueue = task.then(() => undefined, () => undefined)
