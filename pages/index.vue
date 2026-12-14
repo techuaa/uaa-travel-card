@@ -48,6 +48,9 @@
               <button type="button" class="ghost" :disabled="!cards.length" @click="exportCsv">
                 Export CSV
               </button>
+              <button type="button" class="danger" :disabled="!cards.length || busy" @click="removeAllCards">
+                Delete all
+              </button>
             </div>
           </div>
 
@@ -146,17 +149,26 @@
 
           <template v-if="selected">
             <small class="no-print">{{ selected.id }}</small>
-            <label v-if="lanBaseUrl && staffBaseUrl" class="row no-print" style="margin: 8px 0 4px; font-size: 13px">
-              <input
-                style="width: auto; margin: 0"
-                type="checkbox"
-                v-model="useLanIp"
-                @change="selected && select(selected)"
+            <div v-if="lanBaseUrl && staffBaseUrl" class="tabs no-print" style="margin: 8px 0 4px">
+              <button
+                type="button"
+                class="tab"
+                :class="{ active: !useLanIp }"
+                @click="setQrTarget(false)"
               >
-              Use local IP for phone scanning ({{ lanBaseUrl }})
-            </label>
-            <small v-else-if="lanBaseUrl" class="muted no-print" style="display: block; margin-top: 4px">
-              QR links use LAN IP: {{ lanBaseUrl }}
+                Live URL ({{ staffBaseUrl }})
+              </button>
+              <button
+                type="button"
+                class="tab"
+                :class="{ active: useLanIp }"
+                @click="setQrTarget(true)"
+              >
+                Local IP ({{ lanBaseUrl }})
+              </button>
+            </div>
+            <small class="muted no-print" style="display: block; margin-top: 4px; word-break: break-all">
+              QR scans to: {{ url }}
             </small>
 
             <div class="card-preview-wrap">
@@ -437,6 +449,9 @@ async function load() {
     cards.value = cardList
     staffBaseUrl.value = staffCfg?.baseUrl || ''
     lanBaseUrl.value = staffCfg?.lanUrl || ''
+    if (!logged.value && lanBaseUrl.value && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+      useLanIp.value = true
+    }
     logged.value = true
     sessionStorage.setItem(SESSION_KEY, password.value)
     if (selected.value) {
@@ -602,6 +617,11 @@ function disable() {
   return action({ action: 'disable', id: selected.value.id }, 'Card disabled.')
 }
 
+function setQrTarget(useLocal: boolean) {
+  useLanIp.value = useLocal
+  if (selected.value) select(selected.value)
+}
+
 function removeCard() {
   if (!selected.value) return
   const label = selected.value.name || selected.value.id.slice(0, 8).toUpperCase()
@@ -609,6 +629,15 @@ function removeCard() {
   const id = selected.value.id
   selected.value = null
   return action({ action: 'delete', id }, 'Card deleted.')
+}
+
+function removeAllCards() {
+  if (!cards.value.length) return
+  if (!window.confirm(`Delete all ${cards.value.length} card(s)? This cannot be undone.`)) return
+  selected.value = null
+  qr.value = ''
+  cardPng.value = ''
+  return action({ action: 'deleteAll' }, 'All cards deleted.')
 }
 
 function parseCsvRows(text: string): string[][] {

@@ -107,6 +107,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  if (b?.action === 'deleteAll') {
+    return mutateCards((cards) => {
+      const count = cards.length
+      cards.length = 0
+      return { deletedAll: true, count }
+    })
+  }
+
   return mutateCards((cards) => {
     const idx = cards.findIndex((c) => c.id === b?.id)
     if (idx === -1) throw createError({ statusCode: 404 })
