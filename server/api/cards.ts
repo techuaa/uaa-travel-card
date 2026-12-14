@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { mutateCards, readCards, staff, type Card } from '../utils/store'
+import {
+  deleteAllCards,
+  deleteCard,
+  importCards,
+  insertCards,
+  listCards,
+  staff,
+  updateCard,
+  type Card
+} from '../utils/store'
 
 const PHONE_RE = /^\+[1-9]\d{7,14}$/
 const UUID_RE = /^[a-f0-9-]{36}$/
@@ -23,7 +32,7 @@ export default defineEventHandler(async (event) => {
 
   const method = getMethod(event)
   if (method === 'GET') {
-    return readCards()
+    return listCards()
   }
   if (method !== 'POST') {
     throw createError({ statusCode: 405 })
@@ -33,21 +42,15 @@ export default defineEventHandler(async (event) => {
 
   if (b?.action === 'create') {
     const count = Math.min(50, Math.max(1, Math.floor(Number(b.count) || 1)))
-    return mutateCards((cards) => {
-      const created: Card[] = []
-      for (let i = 0; i < count; i++) {
-        const card: Card = {
-          id: randomUUID(),
-          name: '',
-          phone: '',
-          status: 'unassigned',
-          created: new Date().toISOString()
-        }
-        cards.push(card)
-        created.push(card)
-      }
-      return created
-    })
+    const now = new Date().toISOString()
+    const batch: Card[] = Array.from({ length: count }, () => ({
+      id: randomUUID(),
+      name: '',
+      phone: '',
+      status: 'unassigned',
+      created: now
+    }))
+    return insertCards(batch)
   }
 
   if (b?.action === 'import') {
@@ -74,70 +77,36 @@ export default defineEventHandler(async (event) => {
       return { id, ...parsed }
     })
 
-    return mutateCards((cards) => {
-      let created = 0
-      let updated = 0
-      const affected: Card[] = []
-
-      for (let i = 0; i < validated.length; i++) {
-        const row = validated[i]
-        if (row.id) {
-          const existing = cards.find((c) => c.id === row.id)
-          if (!existing) {
-            throw createError({ statusCode: 400, statusMessage: `Row ${i + 1}: card ID ${row.id} not found` })
-          }
-          Object.assign(existing, { name: row.name, phone: row.phone, status: 'active' as const })
-          affected.push(existing)
-          updated++
-        } else {
-          const card: Card = {
-            id: randomUUID(),
-            name: row.name,
-            phone: row.phone,
-            status: 'active',
-            created: new Date().toISOString()
-          }
-          cards.push(card)
-          affected.push(card)
-          created++
-        }
-      }
-
-      return { created, updated, cards: affected }
-    })
+    return importCards(validated)
   }
 
   if (b?.action === 'deleteAll') {
-    return mutateCards((cards) => {
-      const count = cards.length
-      cards.length = 0
-      return { deletedAll: true, count }
-    })
+    return deleteAllCards()
   }
 
-  return mutateCards((cards) => {
-    const idx = cards.findIndex((c) => c.id === b?.id)
-    if (idx === -1) throw createError({ statusCode: 404 })
-    const card = cards[idx]
+  const id = String(b?.id || '').trim().toLowerCase()
+  if (!UUID_RE.test(id)) {
+    throw createError({ statusCode: 404 })
+  }
 
-    if (b.action === 'delete') {
-      cards.splice(idx, 1)
-      return { deleted: true, id: card.id }
-    } else if (b.action === 'disable') {
-      card.status = 'disabled'
-    } else if (b.action === 'activate') {
-      const parsed = validateCardInput(b.name, b.phone)
-      if (!parsed || b.consent !== true) {
-        throw createError({
-          statusCode: 400,
-          statusMessage: 'Valid name, international phone and consent required'
-        })
-      }
-      Object.assign(card, { ...parsed, status: 'active' as const })
-    } else {
-      throw createError({ statusCode: 400 })
+  if (b.action === 'delete') {
+    return deleteCard(id)
+  }
+
+  if (b.action === 'disable') {
+    return updateCard(id, { status: 'disabled' })
+  }
+
+  if (b.action === 'activate') {
+    const parsed = validateCardInput(b.name, b.phone)
+    if (!parsed || b.consent !== true) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'Valid name, international phone and consent required'
+      })
     }
+    return updateCard(id, { ...parsed, status: 'active' })
+  }
 
-    return card
-  })
+  throw createError({ statusCode: 400 })
 })

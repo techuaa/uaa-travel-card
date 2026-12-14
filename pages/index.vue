@@ -449,7 +449,7 @@ async function load() {
     cards.value = cardList
     staffBaseUrl.value = staffCfg?.baseUrl || ''
     lanBaseUrl.value = staffCfg?.lanUrl || ''
-    if (!logged.value && lanBaseUrl.value && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    if (!logged.value && lanBaseUrl.value) {
       useLanIp.value = true
     }
     logged.value = true

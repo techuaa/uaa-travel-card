@@ -1,4 +1,4 @@
-import { readCards } from '../../utils/store'
+import { getCardById } from '../../utils/store'
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -6,8 +6,7 @@ export default defineEventHandler(async (event) => {
   if (!id || !/^[a-f0-9-]{36}$/.test(id)) {
     throw createError({ statusCode: 404 })
   }
-  const cards = await readCards()
-  const c = cards.find((item) => item.id === id)
+  const c = await getCardById(id)
   if (!c || c.status !== 'active') {
     return { status: 'unavailable' }
   }
